@@ -16,6 +16,17 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const r = e.request;
+  // WhatsApp'tan paylaşılan fişler (manifest share_target): dosyalar sayfa okuyana kadar cihazda bekler, sunucuya gitmez
+  if (r.method === "POST" && new URL(r.url).origin === self.location.origin && new URL(r.url).pathname.endsWith("/paylas")) {
+    e.respondWith((async () => {
+      const dosyalar = (await r.formData()).getAll("dosya").filter((d) => typeof d !== "string");
+      await caches.delete("dm-paylasilan");
+      const kutu = await caches.open("dm-paylasilan");
+      await Promise.all(dosyalar.map((d, i) => kutu.put(`./paylasilan/${i}`, new Response(d, { headers: { "content-type": d.type || "application/octet-stream", "x-ad": encodeURIComponent(d.name || `fis-${i + 1}.jpg`) } }))));
+      return Response.redirect("./#/belge-yukle", 303);
+    })());
+    return;
+  }
   if (r.method !== "GET") return;
   const url = new URL(r.url);
   if (url.origin !== self.location.origin) return; // Supabase, YZ, harici: dokunma
